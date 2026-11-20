@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es-US">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="briefing">
+  <title>Rutina de Viernes — Diagnóstico Semanal Mercado Libre Chile</title>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+  <div class="page-grid">
+
+    <!-- MASTHEAD / BRIEFING HEADER -->
+    <header>
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Rutina de Viernes · ML Chile</span>
+        </div>
+        <span class="dossier-meta" id="current-friday-label"></span>
+      </div>
+
+      <h1 class="title">Desempeño de ventas — Mercado Libre Chile</h1>
+      <p class="standfirst">
+        Ventas, publicaciones y acciones prioritarias en un solo lugar.
+      </p>
+
+      <div class="header-meta-strip">
+        <div class="status-badges" id="global-status-badges">
+          <span class="chip chip-neutral" id="badge-dataset-mode">Sin datos</span>
+          <span class="chip chip-info is-hidden" id="badge-period-info">Sin período cargado</span>
+          <span class="chip chip-neutral is-hidden" id="badge-sku-count">0 publicaciones</span>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-gold btn-sm" id="btn-load-sample" title="Cargar datos de ejemplo" onclick="loadChileSampleData()">
+            <i data-lucide="sparkles" aria-hidden="true" width="16" height="16"></i>
+            Ejemplo
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-download-template-xlsx" title="Descargar plantilla de productos en Excel" onclick="downloadSampleTemplates()">
+            <i data-lucide="file-down" aria-hidden="true" width="16" height="16"></i>
+            Plantilla Excel
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-analytics" title="Exportar resumen, publicaciones y recomendaciones en Excel" onclick="exportAnalyticsExcel()" disabled>
+            <i data-lucide="download" aria-hidden="true" width="16" height="16"></i>
+            Excel
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-pdf" title="Imprimir todo el análisis o guardarlo como PDF" onclick="exportAnalyticsPdf()">
+            <i data-lucide="file-text" aria-hidden="true" width="16" height="16"></i>
+            PDF
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-all" title="Limpiar datos y configuración" onclick="handleResetSession(this)">
+            <i data-lucide="rotate-ccw" aria-hidden="true" width="16" height="16"></i>
+            Reiniciar
+          </button>
+        </div>
+      </div>
+      <div id="app-status" class="app-status is-hidden" role="status" aria-live="polite"></div>
+    </header>
+
+    <!-- SECTION 01: FILE UPLOAD & CHILE CALIBRATION -->
+    <section aria-labelledby="sec-01-title">
+      <details class="upload-details" id="upload-details" open>
+        <summary class="upload-summary">
+          <h2 class="section-title" id="sec-01-title">Cargar reportes</h2>
+        </summary>
+        <p class="section-note upload-intro">Sube los informes de negocio y productos descargados desde Mercado Libre.</p>
+
+        <div class="upload-grid">
+        <!-- Dropzone 1: Business Performance -->
+        <div class="dropzone-card" id="dropzone-business" ondragover="handleDragOver(event, 'business')" ondragleave="handleDragLeave(event, 'business')" ondrop="handleDrop(event, 'business')">
+          <div class="dropzone-header">
+            <div>
+              <span class="dossier-meta">Métricas &gt; Negocio</span>
+              <h3 class="dropzone-title">Desempeño de negocio</h3>
+            </div>
+            <span class="chip chip-neutral" id="status-chip-business">Pendiente</span>
+          </div>
+          <p class="dropzone-sub">Tráfico, ventas y salud operativa.</p>
+          <input type="file" id="input-business" class="file-input-hidden" accept=".xlsx,.xls,.csv,.txt" onchange="handleFileSelect(event, 'business')">
+          <div class="dropzone-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="triggerFileInput('input-business')">
+              <i data-lucide="upload" aria-hidden="true" width="16" height="16"></i>
+              Seleccionar archivo
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm is-hidden" id="btn-map-business" onclick="toggleMapper('business')">
+              <i data-lucide="sliders-horizontal" aria-hidden="true" width="15" height="15"></i>
+              Ajustar columnas
+            </button>
+          </div>
+          <div class="parse-summary is-hidden" id="summary-business"></div>
+          <div class="parse-error-msg is-hidden" id="error-business"></div>
+          <div class="mapper-panel is-hidden" id="mapper-business"></div>
+        </div>
+
+        <!-- Dropzone 2: Product Performance -->
+        <div class="dropzone-card" id="dropzone-products" ondragover="handleDragOver(event, 'products')" ondragleave="handleDragLeave(event, 'products')" ondrop="handleDrop(event, 'products')">
+          <div class="dropzone-header">
+            <div>
+              <span class="dossier-meta">Métricas &gt; Publicaciones</span>
+              <h3 class="dropzone-title">Desempeño de publicaciones</h3>
+            </div>
+            <span class="chip chip-neutral" id="status-chip-products">Pendiente</span>
+          </div>
+          <p class="dropzone-sub">Ventas, visitas, stock, logística y Ads por publicación.</p>
+          <input type="file" id="input-products" class="file-input-hidden" accept=".xlsx,.xls,.csv,.txt" onchange="handleFileSelect(event, 'products')">
+          <div class="dropzone-actions">
+            <button type="button" class="btn btn-primary btn-sm" onclick="triggerFileInput('input-products')">
+              <i data-lucide="upload" aria-hidden="true" width="16" height="16"></i>
+              Seleccionar archivo
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm is-hidden" id="btn-map-products" onclick="toggleMapper('products')">
+              <i data-lucide="sliders-horizontal" aria-hidden="true" width="15" height="15"></i>
+              Ajustar columnas
+            </button>
+          </div>
+          <div class="parse-summary is-hidden" id="summary-products"></div>
+          <div class="parse-error-msg is-hidden" id="error-products"></div>
+          <div class="mapper-panel is-hidden" id="mapper-products"></div>
+        </div>
+        </div>
+
+        <details class="config-details">
+          <summary class="config-summary">
+            <span>Parámetros de costos y logística</span>
+            <span class="config-summary-roas">ROAS equilibrio <strong id="roas-breakeven-readout">4,55x · ACOS 22,0%</strong></span>
+          </summary>
+          <div class="aside-box config-details-content">
+            <div class="config-reference">Ajusta los valores según tu cuenta y estructura de costos.</div>
+            <div class="calibration-grid">
+              <div class="field-group">
+                <label class="field-label" for="cfg-reputation">Reputación actual de tienda</label>
+                <select class="field-control" id="cfg-reputation" onchange="onConfigChange()">
+                  <option value="verde">Verde / MercadoLíder (50% dto. envío)</option>
+                  <option value="amarilla">Amarilla (40% dto. envío)</option>
+                  <option value="roja">Naranja o Roja (Sin dto. envío)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="cfg-commission">Comisión promedio (%)</label>
+                <input type="number" class="field-control field-control-mono" id="cfg-commission" min="5" max="30" step="0.5" value="14" oninput="onConfigChange()">
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="cfg-iva-mode">Tratamiento IVA (19%)</label>
+                <select class="field-control" id="cfg-iva-mode" onchange="onConfigChange()">
+                  <option value="included">Comisión ya incluye IVA (facturación ML)</option>
+                  <option value="add19">Sumar +19% IVA sobre la comisión</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="cfg-cogs">Costo producto + empaque (%)</label>
+                <input type="number" class="field-control field-control-mono" id="cfg-cogs" min="10" max="85" step="1" value="50" oninput="onConfigChange()">
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="cfg-ads-target">Margen meta antes de Ads (%)</label>
+                <input type="number" class="field-control field-control-mono" id="cfg-ads-target" min="5" max="60" step="1" value="22" oninput="onConfigChange()">
+              </div>
+            </div>
+          </div>
+        </details>
+      </details>
+    </section>
+
+    <!-- EMPTY STATE BEFORE DATA LOAD -->
+    <section id="empty-state-section" class="empty-prompt-card" aria-label="Guía rápida de inicio">
+      <div>
+        <span class="dossier-pill">Listo para auditar</span>
+        <h2 class="section-title" style="margin-top: var(--space-sm);">Comienza con tus reportes</h2>
+        <p style="color: var(--on-surface-variant); margin-top: var(--space-sm);">
+          Carga ambos informes para ver el resumen de ventas y las acciones recomendadas.
+        </p>
+        <div class="btn-row" style="margin-top: var(--space-md);">
+          <button type="button" class="btn btn-primary" onclick="loadChileSampleData()">
+            <i data-lucide="play" aria-hidden="true" width="16" height="16"></i>
+            Ver ejemplo
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="triggerFileInput('input-business')">
+            Cargar archivo de Negocio
+          </button>
+        </div>
+      </div>
+      <details class="help-details">
+        <summary>¿Qué incluye el análisis?</summary>
+        <ul class="checklist-mini">
+          <li>
+            <span class="index-num">01</span>
+            <span><strong>Embudo semanal completo:</strong> detecta si el freno está en impresiones, visitas (CTR), conversión de ficha o ticket promedio bajo $19.990 CLP.</span>
+          </li>
+          <li>
+            <span class="index-num">02</span>
+            <span><strong>Salud del termómetro:</strong> compara reclamos (&lt;1,5%), cancelaciones (&lt;1%) y demoras (&lt;10%) y estima el sobrecosto logístico.</span>
+          </li>
+          <li>
+            <span class="index-num">03</span>
+            <span><strong>Cuadrante de productos:</strong> separa Impulsores 80/20, Fugas de conversión, Oportunidades para Product Ads y Frenos operativos.</span>
+          </li>
+          <li>
+            <span class="index-num">04</span>
+            <span><strong>Plan de 5 pilares:</strong> acciones concretas en conversión, ficha SEO, cuotas sin interés, ROAS objetivo y Full/Flex.</span>
+          </li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- POPULATED DIAGNOSTIC DASHBOARD (HIDDEN UNTIL DATA LOADED) -->
+    <div id="dashboard-content" class="is-hidden" style="display: grid; gap: var(--space-lg);">
+
+      <!-- SECTION 02: WEEKLY FUNNEL & OPERATIONAL HEALTH -->
+      <section aria-labelledby="sec-02-title">
+        <div class="section-heading-row">
+          <div>
+            <h2 class="section-title" id="sec-02-title">Resumen de desempeño</h2>
+          </div>
+          <span class="chip chip-info" id="funnel-source-badge">Fuente combinada</span>
+        </div>
+
+        <!-- 6 Headline KPI Cards -->
+        <div class="kpi-grid" id="kpi-hero-grid"></div>
+
+        <!-- Funnel Breakdown + Time Series Chart -->
+        <div class="analytics-split">
+          <div class="figure-card">
+            <div class="chart-card-head">
+              <div>
+                <h3 class="chart-title">Embudo de conversión semanal</h3>
+                <span class="dossier-meta">Tasa de paso y cuello de botella</span>
+              </div>
+              <span class="chip" id="bottleneck-chip">Analizando</span>
+            </div>
+            <div class="funnel-stage-list" id="funnel-stages-container"></div>
+            <div class="funnel-diagnosis-banner" id="funnel-diagnosis-text"></div>
+          </div>
+
+          <div class="figure-card">
+            <div class="chart-card-head">
+              <div>
+                <h3 class="chart-title" id="trend-chart-title">Evolución diaria de visitas y venta bruta</h3>
+                <span class="dossier-meta" id="trend-chart-subtitle">Datos del resumen de negocio</span>
+              </div>
+              <div class="filter-pills">
+                <button type="button" class="filter-pill is-active" id="trend-btn-sales" onclick="setTrendMode('sales')">Venta y Visitas</button>
+                <button type="button" class="filter-pill" id="trend-btn-conv" onclick="setTrendMode('conv')">Conversión %</button>
+              </div>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-trend"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Operational Health Thermometer -->
+        <div class="health-grid" id="operational-health-grid"></div>
+      </section>
+
+      <!-- SECTION 03: PRODUCT PERFORMANCE MATRIX & INSPECTOR -->
+      <section aria-labelledby="sec-03-title">
+        <div class="section-heading-row">
+          <div>
+            <h2 class="section-title" id="sec-03-title">Catálogo y publicaciones</h2>
+          </div>
+          <span class="dossier-meta" id="pareto-headline-stat">0% de SKUs genera 80% de ventas</span>
+        </div>
+
+        <!-- 4 Cohort Filter Cards -->
+        <div class="cohort-grid" id="cohort-cards-grid"></div>
+
+        <!-- Scatter Matrix + Unit Economics Inspector -->
+        <div class="matrix-split" id="products-analytics-split">
+          <div class="figure-card">
+            <div class="chart-card-head">
+              <div>
+                <h3 class="chart-title">Mapa Visitas vs. Conversión por publicación</h3>
+                <span class="dossier-meta">Tamaño = Venta bruta (CLP) · Líneas punteadas = Medianas de tienda</span>
+              </div>
+            </div>
+            <div class="chart-container" style="min-height: 330px;">
+              <canvas id="chart-scatter"></canvas>
+            </div>
+          </div>
+
+          <div class="figure-card inspector-box" id="sku-inspector-panel">
+            <div>
+              <span class="dossier-meta">Auditoría unitaria ML Chile</span>
+              <h3 class="chart-title" id="inspector-title">Selecciona una publicación</h3>
+            </div>
+            <div id="inspector-body">
+              <p class="section-note">Selecciona una publicación para ver margen, costos y ROAS.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Searchable & Sortable Product Table -->
+        <div class="table-toolbar">
+          <div class="filter-pills" id="table-filter-pills">
+            <button type="button" class="filter-pill is-active" onclick="setProductFilter('all')">Todas</button>
+            <button type="button" class="filter-pill" onclick="setProductFilter('impulsor')">Impulsores 80/20</button>
+            <button type="button" class="filter-pill" onclick="setProductFilter('fuga')">Fugas de conversión</button>
+            <button type="button" class="filter-pill" onclick="setProductFilter('oportunidad')">Oportunidades Ads</button>
+            <button type="button" class="filter-pill" onclick="setProductFilter('freno')">Frenos / Riesgo</button>
+            <button type="button" class="filter-pill" onclick="setProductFilter('under19990')">Bajo $19.990</button>
+          </div>
+          <div class="search-box-wrap">
+            <label for="sku-search-input" class="field-label" style="display: block; margin-bottom: 2px;">Buscar publicación</label>
+            <input type="search" id="sku-search-input" class="field-control" placeholder="Ej. Audífonos, MLC14..." oninput="onSkuSearch(this.value)">
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th onclick="sortProducts('title')">Publicación / Código</th>
+                <th onclick="sortProducts('logistics')">Logística / Tipo</th>
+                <th class="num" onclick="sortProducts('price')">Precio (CLP)</th>
+                <th class="num" onclick="sortProducts('impressions')">Impresiones</th>
+                <th class="num" onclick="sortProducts('visits')">Visitas</th>
+                <th class="num" onclick="sortProducts('conversion')">Conv. %</th>
+                <th class="num" onclick="sortProducts('units')">Unid.</th>
+                <th class="num" onclick="sortProducts('revenue')">Venta Bruta</th>
+                <th class="num" onclick="sortProducts('share')">% Cat.</th>
+                <th onclick="sortProducts('cohort')">Diagnóstico</th>
+              </tr>
+            </thead>
+            <tbody id="products-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 04: NEXT-WEEK ACTIONABLE ROADMAP -->
+      <section aria-labelledby="sec-04-title">
+        <div class="section-heading-row">
+          <div>
+            <h2 class="section-title" id="sec-04-title">Recomendaciones</h2>
+          </div>
+        </div>
+
+        <div class="roadmap-progress-bar">
+          <div>
+            <span class="dossier-meta">Avance de la hoja de ruta semanal</span>
+            <div style="font-weight: 700; font-size: 1.05rem;" id="roadmap-progress-text">0 de 0 acciones completadas</div>
+          </div>
+          <div class="progress-track-wide" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="roadmap-progressbar">
+            <div class="progress-fill-wide" id="roadmap-progress-fill" style="width: 0%;"></div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="exportAnalyticsExcel()">
+            <i data-lucide="download" aria-hidden="true" width="15" height="15"></i>
+            Excel
+          </button>
+        </div>
+
+        <div class="pillar-tabs" id="pillar-filter-tabs">
+          <button type="button" class="filter-pill is-active" onclick="setPillarFilter('all')">Todos los pilares</button>
+          <button type="button" class="filter-pill" onclick="setPillarFilter('conversion')">1. Conversión</button>
+          <button type="button" class="filter-pill" onclick="setPillarFilter('publicaciones')">2. Publicaciones</button>
+          <button type="button" class="filter-pill" onclick="setPillarFilter('cuotas')">3. Cuotas sin interés</button>
+          <button type="button" class="filter-pill" onclick="setPillarFilter('ads')">4. Mercado Ads</button>
+          <button type="button" class="filter-pill" onclick="setPillarFilter('logistica')">5. Logística Flex / Full</button>
+        </div>
+
+        <div class="action-list" id="recommendations-grid"></div>
+      </section>
+
+    </div>
+
+    <!-- SOURCES & METHODOLOGY FOOTER -->
+    <footer class="footer-sources">
+      <details class="methodology-details">
+        <summary>Fuentes y metodología</summary>
+        <div>
+          <strong>Marco metodológico y reglas de Mercado Libre Chile (2026):</strong> Umbrales de comisión Clásica (8%–17%, 6 cuotas) y Premium (11%–21%, 12 cuotas), precio mínimo ($1.100 CLP), umbral de envío gratis obligatorio ($19.990 CLP) y tarifas referenciales de despacho por reputación basados en análisis de categorías para Chile (Koke Martínez, sep. 2026) y guías de costos oficiales analizadas por Servi Marketing (nov. 2026).
+        </div>
+        <div>
+          <strong>Embudo, Product Ads y Salud Operativa:</strong> Diagnóstico de fugas de tráfico y conversión (Neurolab eCommerce 360; Academia Nubimetrics; Mutatis), cálculo de ROAS objetivo y punto de equilibrio sobre margen antes de pauta con ventana de atribución de 14 días (Olpa Group; G2Rocket), regla Pareto 80/20 de catálogo (UpSeller; ProfitOS) y ventanas móviles del termómetro de reputación (Conectodo; Shopao; WooSync; Base.com).
+        </div>
+      </details>
+    </footer>
+
+  </div>
+
+  <api-shim></api-shim>
+  <!-- Load editable settings before the dashboard behavior. -->
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
